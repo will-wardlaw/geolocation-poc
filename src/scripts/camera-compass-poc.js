@@ -1,4 +1,5 @@
 const videoElement = document.querySelector('#camera-container');
+const canvasElement = document.querySelector('#drawingCanvas');
 const noDirectionIndicator = document.querySelector('#noDirection');
 const directionInfo = document.querySelector('#directionInfo');
 const mainSection = document.querySelector('#main');
@@ -31,7 +32,7 @@ async function setup() {
 
     // We need to do this first, as the browser asking if you want to allow video
     // kicks you out of fullscreen.
-    await attachCameraToVideoElement(constraints, videoElement);
+    await attachCameraToVideoElement(constraints, videoElement, canvasElement);
 
     await bodyElement.requestFullscreen();
     const orientation = window.screen.orientation;
@@ -53,10 +54,10 @@ async function setup() {
     });
     
     window.addEventListener("deviceorientationabsolute", (event) => {
-        renderOrientation(event);
+        renderOnOrientation(event);
     });
 
-    renderOrientation( { alpha: 90, beta: 0, gamma: -90, absolute: true });
+    renderOnOrientation( { alpha: 90, beta: 0, gamma: -90, absolute: true });
 }
 
 function returnToLauncher(event)
@@ -73,7 +74,7 @@ function returnToLauncher(event)
     launcherSection.setAttribute('class', 'visible');
 }
 
-async function attachCameraToVideoElement(constraints, videoElement) {
+async function attachCameraToVideoElement(constraints, videoElement, canvasElement) {
     
     try {
         let stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -100,6 +101,9 @@ async function attachCameraToVideoElement(constraints, videoElement) {
             videoElement.style.height = newVideoHeight + "px";
             
             videoElement.play();
+
+            canvasElement.width = newVideoWidth;
+            canvasElement.height = newVideoHeight;
         }
     } catch (error) {
         console.log(error);
@@ -218,7 +222,7 @@ function calculatePhoneVectorsRelativeToEarth(obj) {
     return { x: xGamma, y: yGamma, z: zGamma };
 }
 
-function renderOrientation(event) {
+function renderOnOrientation(event) {
     noDirectionIndicator.setAttribute('class', 'hidden');
     directionInfo.setAttribute('class', 'visible');
 
@@ -232,6 +236,14 @@ function renderOrientation(event) {
     orientationInfo.cameraElevation = cameraElevation;
 
     displayObj(orientationInfo, directionInfo);
+
+    var drawCtx = canvasElement.getContext('2d');
+    var canvWidth = canvasElement.width;
+    var canvHeight = canvasElement.height;
+    var quarterX = canvWidth / 4;
+    var quarterY = canvHeight / 4;
+
+    drawCtx.strokeRect(quarterX, quarterY, 2 * quarterX, 2 * quarterY);
 }
 
 launchButton.addEventListener('click', setup);
