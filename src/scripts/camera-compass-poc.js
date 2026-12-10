@@ -155,20 +155,7 @@ const crossProduct = (v1, v2) => {
     return { x, y, z };
 }
 
-const dotProduct3d = (v1, v2) => {
-    // Todo: see if this can become dotProduct([v1.x, v1.y, v1.z], [v2.x, v2.y, v2.z]);
-    return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
-}
-
-function dotProduct(v1, v2) {
-    const l1 = v1.length;
-    const l2 = v2.length;
-    if(l1 != l2) {
-        return undefined;
-    }
-
-    return v1.map((val, i) => val * v2[i]).reduce((s, prod) => s + prod, 0);
-}
+const dotProduct3d = (v1, v2) => dotProduct([v1.x, v1.y, v1.z], [v2.x, v2.y, v2.z]);
 
 const makeUnit = (v) => {
     const t = v.x * v.x + v.y * v.y + v.z * v.z;
@@ -320,7 +307,6 @@ function buildRenderer(drawCtx, screenWidth, screenHeight) {
                         ctx.moveTo(p1.x, p1.y);
                         ctx.lineTo(p2.x, p2.y);
                         ctx.stroke();
-                        //ctx.strokeRect(p1.x, p1.y, p2.x, p2.y);
                     },
                     params: [idx, idx + 1]
                 });
@@ -407,6 +393,16 @@ function matrixVectorProduct(m, v) {
     }
 
     return m.map(r => dotProduct(r, v)); 
+}
+
+function dotProduct(v1, v2) {
+    const l1 = v1.length;
+    const l2 = v2.length;
+    if(l1 != l2) {
+        return undefined;
+    }
+
+    return v1.map((val, i) => val * v2[i]).reduce((s, prod) => s + prod, 0);
 }
 
 launchButton.addEventListener('click', setup);
