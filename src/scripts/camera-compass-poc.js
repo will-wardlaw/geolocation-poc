@@ -370,34 +370,18 @@ function definePoint(contextFrame, x, y, z) {
 }
 
 function matrixMultiply(m1, m2) {
-    var rows1 = m1.length;
-    var rows2 = m2.length;
 
-    if(rows1 == 0 || rows2 == 0)
-    {
-        return undefined;
-    }
-
-    cols1 = m1[0].length;
-    cols2 = m2[0].length;
-    if(cols1 == 0 || cols2 == 0)
-    {
-        return undefined;
-    }
-
-    if(cols1 != rows2)
-    {
-        return undefined;
-    }
-
-    const cm2 = columnify(m2);
+    const cm2 = transpose(m2);
     const productColumns = cm2.map(v => matrixVectorProduct(m1, v));
 
-    return columnify(productColumns);
+    return transpose(productColumns);
 }
 
-// Todo: Should this be renamed transpose?
 function columnify(m) {
+    return transpose(m);
+}
+
+function transpose(m) {
     const rows = m.length;
     if(rows == 0) {
         return undefined;
