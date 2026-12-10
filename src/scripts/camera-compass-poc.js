@@ -17,8 +17,8 @@ const screenDeviceContextFrame = {
 const screenCenteredContextFrame = {
     basedOn: screenDeviceContextFrame,
     transform: (tData) => 
-        [   [ 1,  0, (tData.screenWidth + 1) / 2 ],
-            [ 0, -1, (tData.screenHeight + 1) / 2 ],
+        [   [ 1,  0, (tData.displayWidth + 1) / 2 ],
+            [ 0, -1, (tData.displayHeight + 1) / 2 ],
             [ 0, 0, 1] ]
 };
 
@@ -250,23 +250,15 @@ function renderOnOrientation(event) {
 
     displayObj(orientationInfo, directionInfo);
 
-    var drawCtx = canvasElement.getContext('2d');
-    var canvWidth = canvasElement.width;
-    var canvHeight = canvasElement.height;
+    const drawCtx = canvasElement.getContext('2d');
+    const displayWidth = canvasElement.width;
+    const displayHeight = canvasElement.height;
     
-    var renderer = buildRenderer(drawCtx, canvWidth, canvHeight);
-    var renderContext = renderer.getRenderContext();
+    const transformData = { displayWidth, displayHeight };
+    const renderer = buildRenderer(drawCtx, transformData);
+    const renderContext = renderer.getRenderContext();
     renderCrosshair(renderContext);
     renderer.draw();
-    renderBox(drawCtx, canvWidth, canvHeight);
-    
-}
-
-function renderBox(drawCtx, screenWidth, screenHeight) {
-    const quarterX = screenWidth / 4;
-    const quarterY = screenHeight / 4;
-
-    drawCtx.strokeRect(quarterX, quarterY, 2 * quarterX, 2 * quarterY);
 }
 
 function renderCrosshair(renderContext) {
@@ -274,8 +266,7 @@ function renderCrosshair(renderContext) {
     const vTopTop = definePoint(frame, 0, 20);
     const vTopBottom = definePoint(frame, 0, 5);
     renderContext.drawLine(vTopTop, vTopBottom);
-
-    
+ 
     var vBottomTop = definePoint(frame, 0, -5);
     var vBottomBotton = definePoint(frame, 0, -20);
     renderContext.drawLine(vBottomTop, vBottomBotton);
@@ -289,13 +280,10 @@ function renderCrosshair(renderContext) {
     renderContext.drawLine(hRightLeft, hRightRight);
 }
 
-function buildRenderer(drawCtx, screenWidth, screenHeight) {
+function buildRenderer(drawCtx, transformData) {
     const pointsToTransform = [];
     const transformedPoints = [];
     const operations = [];
-
-    const transformData = { screenWidth, screenHeight };
-
 
     return {
         getRenderContext: () => ({
