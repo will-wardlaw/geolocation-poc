@@ -1,10 +1,26 @@
 const videoElement = document.querySelector('#camera-container');
+const canvasElement = document.querySelector('#drawingCanvas');
 const noDirectionIndicator = document.querySelector('#noDirection');
 const directionInfo = document.querySelector('#directionInfo');
 const mainSection = document.querySelector('#main');
 const launchButton = document.querySelector('#launchButton');
 const launcherSection = document.querySelector('#launcher');
 const bodyElement = document.querySelector('body');
+
+const screenDeviceContextFrame = {
+    transform: () =>
+        [   [ 1, 0, 0 ],
+            [ 0, 1, 0 ],
+            [ 0, 0, 1 ] ]
+};
+
+const screenCenteredContextFrame = {
+    basedOn: screenDeviceContextFrame,
+    transform: (tData) => 
+        [   [ 1,  0, (tData.displayWidth + 1) / 2 ],
+            [ 0, -1, (tData.displayHeight + 1) / 2 ],
+            [ 0, 0, 1] ]
+};
 
 const constraints = {
     audio: false,
@@ -31,7 +47,7 @@ async function setup() {
 
     // We need to do this first, as the browser asking if you want to allow video
     // kicks you out of fullscreen.
-    await attachCameraToVideoElement(constraints, videoElement);
+    await attachCameraToVideoElement(constraints, videoElement, canvasElement);
 
     await bodyElement.requestFullscreen();
     const orientation = window.screen.orientation;
@@ -53,10 +69,10 @@ async function setup() {
     });
     
     window.addEventListener("deviceorientationabsolute", (event) => {
-        renderOrientation(event);
+        renderOnOrientation(event);
     });
 
-    renderOrientation( { alpha: 90, beta: 0, gamma: -90, absolute: true });
+    renderOnOrientation( { alpha: 90, beta: 0, gamma: -90, absolute: true });
 }
 
 function returnToLauncher(event)
@@ -73,7 +89,7 @@ function returnToLauncher(event)
     launcherSection.setAttribute('class', 'visible');
 }
 
-async function attachCameraToVideoElement(constraints, videoElement) {
+async function attachCameraToVideoElement(constraints, videoElement, canvasElement) {
     
     try {
         let stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -100,6 +116,9 @@ async function attachCameraToVideoElement(constraints, videoElement) {
             videoElement.style.height = newVideoHeight + "px";
             
             videoElement.play();
+
+            canvasElement.width = newVideoWidth;
+            canvasElement.height = newVideoHeight;
         }
     } catch (error) {
         console.log(error);
@@ -115,7 +134,7 @@ const rodriguesRotation = (v, kVector, theta) => {
 
     const v1 = scaleVector(cosTheta, v);
     const v2 = scaleVector(sinTheta, crossProduct(k, v));
-    const v3 = scaleVector(dotProduct(k, v) * (1 - cosTheta), k);
+    const v3 = scaleVector(dotProduct3d(k, v) * (1 - cosTheta), k);
 
     return sumVector(sumVector(v1, v2), v3); 
 }
@@ -136,9 +155,7 @@ const crossProduct = (v1, v2) => {
     return { x, y, z };
 }
 
-const dotProduct = (v1, v2) => {
-    return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
-}
+const dotProduct3d = (v1, v2) => dotProduct([v1.x, v1.y, v1.z], [v2.x, v2.y, v2.z]);
 
 const makeUnit = (v) => {
     const t = v.x * v.x + v.y * v.y + v.z * v.z;
@@ -218,7 +235,7 @@ function calculatePhoneVectorsRelativeToEarth(obj) {
     return { x: xGamma, y: yGamma, z: zGamma };
 }
 
-function renderOrientation(event) {
+function renderOnOrientation(event) {
     noDirectionIndicator.setAttribute('class', 'hidden');
     directionInfo.setAttribute('class', 'visible');
 
@@ -232,6 +249,153 @@ function renderOrientation(event) {
     orientationInfo.cameraElevation = cameraElevation;
 
     displayObj(orientationInfo, directionInfo);
+
+    const drawCtx = canvasElement.getContext('2d');
+    const displayWidth = canvasElement.width;
+    const displayHeight = canvasElement.height;
+    
+    const transformData = { displayWidth, displayHeight };
+    const renderer = buildRenderer(drawCtx, transformData);
+    const renderContext = renderer.getRenderContext();
+    renderCrosshair(renderContext);
+    renderer.draw();
+}
+
+function renderCrosshair(renderContext) {
+    const frame = screenCenteredContextFrame;
+    const vTopTop = definePoint(frame, 0, 20);
+    const vTopBottom = definePoint(frame, 0, 5);
+    renderContext.drawLine(vTopTop, vTopBottom);
+ 
+    var vBottomTop = definePoint(frame, 0, -5);
+    var vBottomBotton = definePoint(frame, 0, -20);
+    renderContext.drawLine(vBottomTop, vBottomBotton);
+
+    var hLeftLeft = definePoint(frame, -20, 0);
+    var hLeftRight = definePoint(frame, -5, 0);
+    renderContext.drawLine(hLeftLeft, hLeftRight);
+
+    var hRightLeft = definePoint(frame, 5, 0);
+    var hRightRight = definePoint(frame, 20, 0);
+    renderContext.drawLine(hRightLeft, hRightRight);
+}
+
+function buildRenderer(drawCtx, transformData) {
+    const pointsToTransform = [];
+    const transformedPoints = [];
+    const operations = [];
+
+    return {
+        getRenderContext: () => ({
+            drawLine: (p1, p2) => {
+                const idx = pointsToTransform.length;
+                operations.push({
+                    operation: (ctx, p1, p2) => {
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    },
+                    params: [idx, idx + 1]
+                });
+                pointsToTransform.push(p1, p2);
+            }
+        }),
+        draw: () => {
+            const previouslyTranslated = new Map();
+            // Matrix multiply each point to transform destination
+            for(var i = 0; i < pointsToTransform.length; i++) {
+                const p = pointsToTransform[i];
+                const frame = p.contextFrame;
+                var currTransform = previouslyTranslated.get(frame);
+                if(!currTransform) {
+                    var currFrame = frame;
+                    currTransform = currFrame.transform(transformData);
+                    while(!!currFrame.basedOn) {
+                        currFrame = currFrame.basedOn;
+                        currTransform = matrixMultiply(currTransform, currFrame.transform(transformData));
+                    }
+                    previouslyTranslated.set(frame, currTransform);
+                }
+                const transform = currTransform;
+                
+                if(transform.length == 3) {
+                    // 2d affine xform
+                    const pVector = [ p.x, p.y, 1 ];
+                    const tVec = matrixVectorProduct(transform, pVector);
+                    const transformedPoint = definePoint(currFrame, tVec[0], tVec[1]);
+                    transformedPoints[i] = transformedPoint;
+                }
+            }
+
+            drawCtx.reset();
+            drawCtx.strokeStyle = 'lightgreen';
+            drawCtx.lineWidth = 3;
+            operations.reduce((_, op) => {
+                const params = op.params.map(pIdx => transformedPoints[pIdx]);
+                op.operation(drawCtx, ...params);
+            }, '');
+        }
+    };
+}
+
+function definePoint(contextFrame, x, y, z) {
+    return {
+        x: x,
+        y: y,
+        z: z,
+        contextFrame: contextFrame
+    };
+}
+
+function matrixMultiply(m1, m2) {
+
+    const cm2 = transpose(m2);
+    const productColumns = cm2.map(v => matrixVectorProduct(m1, v));
+
+    return transpose(productColumns);
+}
+
+function columnify(m) {
+    return transpose(m);
+}
+
+function transpose(m) {
+    const rows = m.length;
+    if(rows == 0) {
+        return undefined;
+    }
+
+    const cols = m[0].length;
+    const allColumns = [];
+    for(var j = 0; j < cols; j++) {
+        const newCol = [];
+        for(var i = 0; i < rows; i++) {
+            newCol.push(m[i][j]);
+        }
+        allColumns.push(newCol);
+    }
+
+    return allColumns;
+}
+
+function matrixVectorProduct(m, v) {
+    const rows = m.length;
+    if(rows.length == 0) {
+        return undefined;
+    }
+
+    return m.map(r => dotProduct(r, v)); 
+}
+
+function dotProduct(v1, v2) {
+    const l1 = v1.length;
+    const l2 = v2.length;
+    if(l1 != l2) {
+        return undefined;
+    }
+
+    return v1.map((val, i) => val * v2[i]).reduce((s, prod) => s + prod, 0);
 }
 
 launchButton.addEventListener('click', setup);
