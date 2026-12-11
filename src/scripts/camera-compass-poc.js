@@ -302,15 +302,20 @@ function buildRenderer(drawCtx, transformData) {
             }
         }),
         draw: () => {
+            const previouslyTranslated = new Map();
             // Matrix multiply each point to transform destination
             for(var i = 0; i < pointsToTransform.length; i++) {
                 const p = pointsToTransform[i];
                 const frame = p.contextFrame;
-                var currFrame = frame;
-                var currTransform = currFrame.transform(transformData);
-                while(!!currFrame.basedOn) {
-                    currFrame = currFrame.basedOn;
-                    currTransform = matrixMultiply(currTransform, currFrame.transform(transformData));
+                var currTransform = previouslyTranslated.get(frame);
+                if(!currTransform) {
+                    var currFrame = frame;
+                    currTransform = currFrame.transform(transformData);
+                    while(!!currFrame.basedOn) {
+                        currFrame = currFrame.basedOn;
+                        currTransform = matrixMultiply(currTransform, currFrame.transform(transformData));
+                    }
+                    previouslyTranslated.set(frame, currTransform);
                 }
                 const transform = currTransform;
                 
